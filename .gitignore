@@ -59,3 +59,4 @@ __pycache__/
 .gradle/
 android/build/
 p2_geospatial/data/cached_safe_places.json
+.kotlin/
