@@ -34,6 +34,8 @@ flutter pub get
 flutter run --dart-define=SAFETRAVEL_DEMO=true
 ```
 
+Let dependency setup finish before building. Windows requires symlink support when the Flutter desktop target is enabled.
+
 With an Android emulator and no reverse tunnel, pass `--dart-define=SAFETRAVEL_API_URL=http://10.0.2.2:8000` to `flutter run`. The backend documentation is at [localhost:8000/docs](http://localhost:8000/docs).
 
 Open **Get Started → Safety → Resilience status**. Choose **Simulate GPS fix**, then **Simulate GPS loss** to see the positioning source change. Choose **Simulate offline**, return to Safety, and open **I Feel Unsafe**. Record an explicit SOS, restart the app, and reopen **Incident timeline** to verify the saved event. Reconnect or tap **Sync now**. The same event should appear as one server incident.
