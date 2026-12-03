@@ -6,12 +6,10 @@ import '../services/app_state.dart';
 import '../theme/app_colors.dart';
 import 'profile/personal_info_screen.dart';
 import 'profile/emergency_contacts_screen.dart';
-import 'profile/trusted_companion_screen.dart';
 import 'profile/safety_settings_screen.dart';
 import 'profile/notifications_screen.dart';
 import 'profile/location_permissions_screen.dart';
 import 'profile/offline_maps_screen.dart';
-import 'profile/offline_data_screen.dart';
 import 'profile/incident_history_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -72,7 +70,6 @@ class ProfileScreen extends StatelessWidget {
             _buildSectionHeader('ACCOUNT'),
             _buildListTile(context, Icons.person, 'Personal Information', const PersonalInfoScreen()),
             _buildListTile(context, Icons.favorite, 'Emergency Contacts', const EmergencyContactsScreen()),
-            _buildListTile(context, Icons.people, 'Trusted Companion', const TrustedCompanionScreen()),
             
             const SizedBox(height: 24),
             _buildSectionHeader('SAFETY'),
@@ -87,7 +84,6 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 24),
             _buildSectionHeader('OFFLINE'),
             _buildListTile(context, Icons.map, 'Offline Maps', const OfflineMapsScreen()),
-            _buildListTile(context, Icons.storage, 'Offline Safety Data', const OfflineDataScreen()),
             
             const SizedBox(height: 32),
             SizedBox(

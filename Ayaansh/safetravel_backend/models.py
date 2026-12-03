@@ -141,3 +141,11 @@ class CommunicationEvent(Base):
     selected_channel = Column(String, nullable=False)  # "INTERNET", "SMS", "RELAY", "OFFLINE_QUEUE"
 
     incident = relationship("Incident", back_populates="communication_events")
+
+
+class QueueReceipt(Base):
+    """Client event identifiers committed with native sync records."""
+    __tablename__ = "queue_receipts"
+
+    session_id = Column(String, primary_key=True)
+    event_id = Column(String, primary_key=True)

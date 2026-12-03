@@ -48,10 +48,12 @@ def clean(records: List[Dict]) -> List[Dict]:
     """
     cleaned = []
     for r in records:
+        if not isinstance(r, dict):
+            continue
         # --- lat/lon presence and type ---
         try:
-            lat = float(r.get("lat") or "")
-            lon = float(r.get("lon") or "")
+            lat = float(r.get("lat"))
+            lon = float(r.get("lon"))
         except (ValueError, TypeError):
             continue
 
@@ -61,7 +63,10 @@ def clean(records: List[Dict]) -> List[Dict]:
 
         # --- severity validation ---
         try:
-            severity = int(float(str(r.get("severity", "")).strip()))
+            severity_value = float(r.get("severity"))
+            if not severity_value.is_integer():
+                continue
+            severity = int(severity_value)
         except (ValueError, TypeError):
             continue
         if severity not in VALID_SEVERITIES:

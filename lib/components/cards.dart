@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../services/models.dart';
 
-
 class DestinationCard extends StatelessWidget {
   final TripDestination destination;
   final VoidCallback onTap;
@@ -33,10 +32,7 @@ class DestinationCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                Colors.transparent,
-                Colors.black.withOpacity(0.6),
-              ],
+              colors: [Colors.transparent, Colors.black.withOpacity(0.6)],
             ),
           ),
           padding: const EdgeInsets.all(16),
@@ -47,7 +43,10 @@ class DestinationCard extends StatelessWidget {
               Align(
                 alignment: Alignment.topRight,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(20),
@@ -60,7 +59,11 @@ class DestinationCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         destination.rating.toString(),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -80,7 +83,11 @@ class DestinationCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.location_on, color: Colors.white70, size: 14),
+                      const Icon(
+                        Icons.location_on,
+                        color: Colors.white70,
+                        size: 14,
+                      ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -109,33 +116,35 @@ class StatusCard extends StatelessWidget {
   final SystemState state;
   final RiskLevel risk;
 
-  const StatusCard({
-    Key? key,
-    required this.state,
-    required this.risk,
-  }) : super(key: key);
+  const StatusCard({Key? key, required this.state, required this.risk})
+    : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     Color bgColor = AppColors.cardSageBackground;
-    String title = "SAFE";
-    String subtitle = "You're currently in a low-risk environment.";
+    String title = "LOWER OBSERVED RISK";
+    String subtitle = "No elevated indicators in the available data.";
     Color titleColor = AppColors.primary;
 
-    if (risk == RiskLevel.high) {
+    if (risk == RiskLevel.unknown) {
+      bgColor = AppColors.cardBackground;
+      title = "RISK UNAVAILABLE";
+      subtitle = "Waiting for a position and nearby safety data.";
+      titleColor = AppColors.textSecondary;
+    } else if (risk == RiskLevel.medium || risk == RiskLevel.high) {
       bgColor = AppColors.warning.withOpacity(0.2);
       title = "ELEVATED RISK";
-      subtitle = "High concentration of reported incidents nearby.";
+      subtitle = "Review the available safety assessment.";
       titleColor = AppColors.warning;
     } else if (risk == RiskLevel.critical) {
       bgColor = AppColors.emergency.withOpacity(0.2);
       title = "CRITICAL RISK";
-      subtitle = "Please navigate to a safer location.";
+      subtitle = "Open Safety Assist to review your options.";
       titleColor = AppColors.emergency;
     }
 
     if (state == SystemState.gpsDegraded) {
-      subtitle = "GPS Signal Lost. Journey being estimated via PDR.";
+      subtitle = "Check the location source in Safety.";
     } else if (state == SystemState.offline) {
       subtitle = "Offline Mode. Local safety tools are active.";
     }
@@ -154,13 +163,15 @@ class StatusCard extends StatelessWidget {
             children: [
               Icon(Icons.shield, color: titleColor, size: 24),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  color: titleColor,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 20,
-                  letterSpacing: 1.2,
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: titleColor,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 20,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
             ],

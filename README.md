@@ -1,74 +1,78 @@
-<div align="center">
-  <h1>🛡️ Travara (SafeTravel)</h1>
-  <p><b>An Offline-First Tourist Safety & Navigation Ecosystem</b></p>
-</div>
+# Travara · SafeTravel
 
----
+Travara is a Smart India Hackathon prototype for travel safety when GPS or network coverage becomes unreliable. It shows how the position was estimated, keeps reported-incident areas and nearby places on the device, and gives each SOS an explicit delivery status.
 
-## 📖 Overview
-Travara is an advanced, offline-capable tourist safety application designed to protect travelers in unfamiliar environments. It ensures graceful degradation of services—meaning that even when you lose internet connection, cellular service, or GPS, the app continues to protect you and coordinate help.
+## What you can demonstrate
 
-## ✨ Key Features
-* **Real-time Geo-fencing & Alarms:** Continuously monitors your live GPS coordinates against the radius of known crime hotspots, triggering instant on-screen warnings if you enter a dangerous area.
-* **Offline Maps & Routing:** Powered by OpenStreetMap and OSRM, generating real-time pedestrian walking routes directly on the map without needing constant internet.
-* **Pedestrian Dead Reckoning (PDR):** If GPS satellites are obstructed (e.g. in a tunnel or dense city), the app uses the device's accelerometer, gyroscope, and compass to estimate your movement locally.
-* **Local Offline Data Queue:** If you trigger an `EMERGENCY SOS` without internet, the request is encrypted and queued locally, automatically transmitting to responders the microsecond a network connection or SMS relay is detected.
-* **Dynamic Risk Theming:** The app's entire UI shifts colors (tinting red and pulsing) based on the live threat assessment of your immediate area.
-* **Immutable Evidence Logging (Blockchain):** To prevent corruption or tampering, every emergency incident logged is cryptographically hashed and recorded on a smart-contract blockchain, creating an undeniable chain of custody.
+| Workflow | Behavior |
+| --- | --- |
+| Location resilience | GPS anchors pedestrian dead reckoning. The app shows the current source and confidence, and can recover when GPS returns. |
+| Safety Assist | On-device risk reasons and ranked nearby places are available from saved safety layers. Opening Safety Assist leaves SOS as a separate user action. |
+| Offline SOS | The app stores an SOS in platform-protected storage before attempting a network request. A server receipt must match the event ID before the app marks it recorded. |
+| Incident timeline | FastAPI persists the original event time, the position when available, delivery context, and a SHA-256 event digest. Replaying an event returns the same incident. |
+| Trusted contact | A traveler can save a contact and open an editable SMS in the phone’s messaging app. The traveler sends the message. |
 
-## 🏗️ Architecture & Workflow
-The system utilizes a heavily resilient client-server architecture:
-1. **Live State Sync:** The Flutter client maintains a live socket/polling connection with the backend, continually updating your safety state based on Firebase Authentication.
-2. **Risk Assessment Engine:** The Python backend continuously ingests crime data, clustering it into Hotspots and calculating dynamic "Danger Scores" out of 100 for any given coordinate.
-3. **Emergency Trigger Workflow:** 
-   - User triggers SOS → App attempts API call.
-   - If offline → App queues locally and attempts SMS relay.
-   - Backend receives SOS → Logs to Postgres → Writes hash to Blockchain → Updates Global UI Theme for the user's session.
+A server receipt confirms persistence in SafeTravel. Emergency-service dispatch, peer relay, and blockchain anchoring are outside this prototype. Saved safety layers include places and reported-incident areas. Street tiles and walking routes depend on the map provider. The bundled Mumbai data is for demonstrations and is labelled in the app.
 
-## 🛠️ Tech Stack
-**Frontend (Mobile)**
-* Flutter & Dart (Cross-platform iOS/Android)
-* `flutter_map` (OSM rendering) & `geolocator`
-* Firebase Authentication
+## Run the local Android demo
 
-**Backend (Server & Processing)**
-* FastAPI (Python 3.10+)
-* PostgreSQL & SQLite
-* SQLAlchemy ORM
-* OSRM (Open Source Routing Machine) APIs
-* Web3 / Blockchain Smart Contracts (for Incident Hashing)
+Use Python 3.12 and Flutter 3.44.8. From the repository root, start P5 in one terminal.
 
-## 🚀 How to Run the App
-
-### 1. Start the Backend
-```bash
+```powershell
 cd Ayaansh/safetravel_backend
-pip install -r requirements.txt
-# Run on 0.0.0.0 so physical devices on Wi-Fi can connect
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+$env:SAFETRAVEL_DEMO = '1'
+.venv\Scripts\python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-### 2. Configure the Frontend
-Update `lib/config.dart` to point to your computer's local Wi-Fi IP address (e.g. `http://192.168.x.x:8000`) instead of localhost, so physical devices can communicate with the backend wirelessly.
+From the repository root in a second terminal, connect one Android device or emulator.
 
-### 3. Run the Flutter App
-```bash
+```powershell
+adb reverse tcp:8000 tcp:8000
 flutter pub get
-# A full run is required (no hot restart) due to heavy native plugins
-flutter run
+flutter run --dart-define=SAFETRAVEL_DEMO=true
 ```
 
-## 🔮 Future Scope
-* **Wearable Integration:** Triggering SOS directly from smartwatches without pulling out the phone.
-* **Predictive AI Risk Modeling:** Using historical data to predict which streets will become dangerous at specific times of night.
-* **Mesh Networking:** Allowing tourists' phones to communicate via Bluetooth/Wi-Fi Direct to form an offline emergency relay network in remote locations.
+With an Android emulator and no reverse tunnel, pass `--dart-define=SAFETRAVEL_API_URL=http://10.0.2.2:8000` to `flutter run`. The backend documentation is at [localhost:8000/docs](http://localhost:8000/docs).
 
-## 👥 Team
-Built for **Smart India Hackathon (SIH)**.
-- Diksha Thongire
-- Ayaansh Churi
-- Sourish Phate
-- Prachi Shende
-- Krish Shah
-- Shipra Singh
+Open **Get Started → Safety → Resilience status**. Choose **Simulate GPS fix**, then **Simulate GPS loss** to see the positioning source change. Choose **Simulate offline**, return to Safety, and open **I Feel Unsafe**. Record an explicit SOS, restart the app, and reopen **Incident timeline** to verify the saved event. Reconnect or tap **Sync now**. The same event should appear as one server incident.
 
+## How the pieces fit
+
+```mermaid
+flowchart LR
+    Sensors[GPS and motion sensors] --> Position[Position and confidence]
+    Position --> Risk[On-device risk and safe-place ranking]
+    Layers[P5 safety layers] --> Risk
+    Risk --> Assist[Safety Assist]
+    SOS[Explicit SOS] --> Queue[Protected device queue]
+    Position --> Queue
+    Queue --> API[FastAPI event ingestion]
+    API --> DB[(SQLite)]
+    DB --> Timeline[Incident timeline]
+    API --> Queue
+```
+
+- `lib/p1` contains Prachi’s positioning and resilience modules. `lib/services` connects the phone’s state to Shipra’s risk and safe-place logic and the Travara screens.
+- `Ayaansh/safetravel_backend` is the primary API and database. It accepts the mobile event format and Krish’s legacy batch at `POST /api/v1/sync`.
+- `p2_geospatial` contains Sourish’s optional demo and geofence API. P5 proxies it under `/p2`. Travara uses P5’s hotspot and place layers to keep the offline and online views consistent.
+
+## Live configuration
+
+Set `FIREBASE_PROJECT_ID` on P5 and run Flutter without the demo flag. Use `--dart-define=SAFETRAVEL_API_URL=https://your-api-host` for a deployed API. P5 verifies Firebase ID tokens on private routes and scopes data to the token’s user ID. Configure an allowed web origin and a separate dataset administrator token if needed. Use demo mode only on a local development backend with sample data. [Firebase ID token verification](https://firebase.google.com/docs/auth/admin/verify-id-tokens)
+
+## Checks
+
+```text
+flutter analyze --no-fatal-infos
+flutter test
+cd Ayaansh/safetravel_backend
+python -m pytest -q
+```
+
+The backend suite tests each import and incident flow against a temporary SQLite database. The Flutter tests cover location transitions, queue persistence, and server receipt validation.
+
+## Team
+
+Diksha Thongire · Ayaansh Churi · Sourish Phate · Prachi Shende · Krish Shah · Shipra Singh

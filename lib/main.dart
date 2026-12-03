@@ -8,7 +8,7 @@ import 'services/app_state.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/main_navigation.dart';
 import 'screens/auth/login_screen.dart';
-import 'services/api_service.dart';
+import 'config.dart';
 
 // Your web app's Firebase configuration
 const firebaseOptions = FirebaseOptions(
@@ -24,7 +24,6 @@ const firebaseOptions = FirebaseOptions(
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
-  await ApiService.init();
   runApp(
     MultiProvider(
       providers: [
@@ -54,6 +53,7 @@ class AuthWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppConfig.demoMode) return const MainNavigationWrapper();
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {

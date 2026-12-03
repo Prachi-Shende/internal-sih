@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../theme/app_colors.dart';
 import '../services/app_state.dart';
+import '../services/models.dart';
 import '../services/mock_data.dart';
 import '../components/cards.dart';
 
@@ -117,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 12),
                       const Expanded(
                         child: Text(
-                          'ACTIVE EMERGENCY\nHelp is coordinating. Follow safety instructions.',
+                          'SOS RECORDED OR QUEUED\nCheck the timeline for delivery status.',
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                       ),

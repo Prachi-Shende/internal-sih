@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../components/buttons.dart';
-import '../components/buttons.dart';
 import '../main.dart';
 
 class OnboardingScreen extends StatelessWidget {
@@ -18,6 +17,8 @@ class OnboardingScreen extends StatelessWidget {
             child: Image.network(
               'https://images.unsplash.com/photo-1526772662000-3f88f10405ff', // Beautiful forest/mountain path
               fit: BoxFit.cover,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: AppColors.primary),
             ),
           ),
           // Gradient Overlay to make text readable
@@ -57,7 +58,7 @@ class OnboardingScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Discover a seamless way to explore the world with our travel mobile app and intelligent safety companion.',
+                    'Check your location confidence and keep safety information available while traveling.',
                     style: TextStyle(
                       fontSize: 16,
                       color: Colors.white70,

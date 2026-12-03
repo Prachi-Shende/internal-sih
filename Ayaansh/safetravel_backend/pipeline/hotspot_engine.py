@@ -10,7 +10,7 @@ Algorithm:
        score = (num_incidents × 1.0) + (avg_severity × 2.0) + (recent_incidents × 1.5)
        where recent = incidents in the last 30 days
   5. Risk level assigned: score ≥ 20 → HIGH, ≥ 10 → MEDIUM, < 10 → LOW
-  6. Hotspot ID = "H{index}"
+  6. Hotspot ID is derived from its grid cell
 """
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Tuple
@@ -86,13 +86,13 @@ def generate_hotspots(records: List[Dict]) -> List[Dict]:
     cells = assign_to_cells(records)
     hotspots = []
 
-    for idx, ((cell_lat, cell_lon), cell_records) in enumerate(cells.items()):
+    for (cell_lat, cell_lon), cell_records in cells.items():
         score = calculate_score(cell_records)
         risk_level = assign_risk_level(score)
         recent = _count_recent(cell_records)
 
         hotspots.append({
-            "id": f"H{idx + 1}",
+            "id": f"H-{round(cell_lat / CELL_SIZE)}-{round(cell_lon / CELL_SIZE)}",
             "center_lat": cell_lat,
             "center_lon": cell_lon,
             "radius_m": 300,
@@ -102,10 +102,7 @@ def generate_hotspots(records: List[Dict]) -> List[Dict]:
             "hotspot_score": round(score, 2),
         })
 
-    # Sort by score descending so H1 is the most dangerous
-    hotspots.sort(key=lambda h: h["hotspot_score"], reverse=True)
-    # Re-number after sorting
-    for idx, h in enumerate(hotspots):
-        h["id"] = f"H{idx + 1}"
+    # Stable cell ID breaks ties without changing references after a refresh.
+    hotspots.sort(key=lambda h: (-h["hotspot_score"], h["id"]))
 
     return hotspots
