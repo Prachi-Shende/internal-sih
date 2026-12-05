@@ -10,7 +10,7 @@ def test_post_valid_risk_assessment(client):
         "risk_level": "HIGH",
         "score": 78,
         "reasons": ["Near crime hotspot H1", "Night time", "No companion"],
-        "hotspot_id": "H1"
+        "hotspot_id": client.get("/hotspots").json()["hotspots"][0]["id"]
     })
     assert response.status_code == 201
     data = response.json()

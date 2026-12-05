@@ -12,6 +12,7 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from auth import dataset_admin
 from database import get_db
 from models import SafeLocation
 from schemas import SafeLocationCreate, SafeLocationResponse
@@ -54,7 +55,7 @@ def get_safe_locations(
     return locations[:limit]
 
 
-@router.post("", response_model=SafeLocationResponse, status_code=201)
+@router.post("", response_model=SafeLocationResponse, status_code=201, dependencies=[Depends(dataset_admin)])
 def create_safe_location(payload: SafeLocationCreate, db: Session = Depends(get_db)):
     """Add a new safe location to the database."""
     location = SafeLocation(

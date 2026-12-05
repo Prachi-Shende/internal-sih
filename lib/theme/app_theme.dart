@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
   static ThemeData get theme {
-    final baseTextTheme = GoogleFonts.interTextTheme();
-    
+    final baseTextTheme = ThemeData.light(useMaterial3: true).textTheme;
+
     return ThemeData(
       primaryColor: AppColors.primary,
       scaffoldBackgroundColor: AppColors.background,

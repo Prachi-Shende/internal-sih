@@ -16,3 +16,4 @@ python-dotenv
 pydantic
 pandas
 numpy
+google-auth[requests]>=2.35,<3

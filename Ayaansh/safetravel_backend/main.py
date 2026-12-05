@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from database import engine, Base, SessionLocal
-from routers import location, hotspots, safe_locations, risk, incidents, sync, status
+from routers import location, hotspots, safe_locations, risk, incidents, sync, status, safety_events, proxy
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("safetravel")
@@ -95,8 +95,9 @@ async def lifespan(app: FastAPI):
     # Seed data
     db = SessionLocal()
     try:
-        seed_safe_locations(db)
-        seed_hotspots(db)
+        if os.getenv("SAFETRAVEL_DEMO") == "1":
+            seed_safe_locations(db)
+            seed_hotspots(db)
     finally:
         db.close()
 
@@ -123,8 +124,8 @@ app = FastAPI(
 # ── CORS — open for team development ─────────────────────────────────────────
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],   # tighten in production
-    allow_credentials=True,
+    allow_origins=os.getenv("SAFETRAVEL_CORS_ORIGINS", "").split(",") if os.getenv("SAFETRAVEL_DEMO") != "1" else ["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -134,8 +135,12 @@ app.include_router(location.router,       prefix="/location",       tags=["Locat
 app.include_router(hotspots.router,       prefix="/hotspots",       tags=["Hotspots (P2)"])
 app.include_router(safe_locations.router, prefix="/safe-locations", tags=["Safe Locations"])
 app.include_router(risk.router,           prefix="/risk",           tags=["Risk (P3)"])
+app.add_api_route("/incidents", incidents.list_incidents, methods=["GET"], include_in_schema=False)
 app.include_router(incidents.router,      prefix="/incident",       tags=["Incidents"])
 app.include_router(sync.router,           prefix="/sync",           tags=["Offline Sync (P4)"])
+app.include_router(sync.compat_router, tags=["P4 Compatibility"])
+app.include_router(safety_events.router, prefix="/api", tags=["Mobile Safety Events"])
+app.include_router(proxy.router, prefix="/p2", tags=["P2 Geospatial"])
 app.include_router(status.router,                                   tags=["Status & Unified State"])
 
 

@@ -1,47 +1,28 @@
-# tests/conftest.py
-"""
-Pytest configuration — shared fixtures for all SafeTravel backend tests.
+"""Exercise the real app lifespan and database against an isolated SQLite file."""
+import os
+import tempfile
+from pathlib import Path
 
-Uses an in-memory SQLite database so tests never touch the production DB.
-"""
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
-from database import Base, get_db
+_test_directory = tempfile.TemporaryDirectory(prefix="safetravel-pytest-")
+os.environ["DATABASE_URL"] = f"sqlite:///{Path(_test_directory.name, 'app.db').as_posix()}"
+os.environ["SAFETRAVEL_DEMO"] = "1"
+
+from database import engine
 from main import app
-
-# In-memory test database
-TEST_DATABASE_URL = "sqlite:///./test_safetravel.db"
-
-test_engine = create_engine(
-    TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False}
-)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-
-
-def override_get_db():
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_db():
-    """Create tables once per test session."""
-    Base.metadata.create_all(bind=test_engine)
+def release_database():
     yield
-    Base.metadata.drop_all(bind=test_engine)
+    engine.dispose()
+    _test_directory.cleanup()
 
 
-@pytest.fixture()
+@pytest.fixture
 def client():
-    """Return a TestClient with the DB dependency overridden."""
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as c:
-        yield c
+    with TestClient(app) as connection:
+        yield connection
     app.dependency_overrides.clear()

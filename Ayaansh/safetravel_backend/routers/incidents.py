@@ -1,167 +1,117 @@
-# routers/incidents.py
-"""
-Incident router — full incident lifecycle management.
-
-Endpoints:
-  POST /incident                       — Create incident (I Feel Unsafe trigger)
-  POST /incident/{id}/event            — Append a timeline event
-  POST /incident/{id}/resolve          — Mark incident as RESOLVED
-  GET  /incident/{id}                  — Full incident + timeline (for P6)
-  GET  /incidents                      — List all incidents (filterable)
-"""
+"""Account-scoped incident lifecycle and timeline."""
 import json
-import time
-from datetime import datetime, timezone
-from typing import Optional
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from auth import Access, get_access
 from database import get_db
 from models import Incident, IncidentEvent
 from schemas import IncidentCreate, IncidentEventCreate
+from services.incident_ingestion import iso_utc, utc_datetime
 
 router = APIRouter()
 
 
-def _build_response(incident: Incident, db: Session) -> dict:
-    """Build a full incident response with sorted timeline events."""
-    events = (
-        db.query(IncidentEvent)
-        .filter(IncidentEvent.incident_id == incident.id)
-        .order_by(IncidentEvent.timestamp)
-        .all()
-    )
+def incident_for_account(db: Session, access: Access, incident_id: str) -> Incident:
+    incident = db.get(Incident, incident_id)
+    if not incident or (not access.demo and incident.session_id != access.uid):
+        raise HTTPException(404, "Incident not found")
+    return incident
+
+
+def incident_response(incident: Incident) -> dict:
+    position_known = incident.location_source != "UNKNOWN"
     return {
-        "id": incident.id,
-        "session_id": incident.session_id,
-        "started_at": incident.started_at.isoformat() + "Z" if incident.started_at else None,
-        "resolved_at": incident.resolved_at.isoformat() + "Z" if incident.resolved_at else None,
-        "status": incident.status,
-        "risk_level": incident.risk_level,
-        "lat": incident.lat,
-        "lon": incident.lon,
+        "id": incident.id, "session_id": incident.session_id,
+        "started_at": iso_utc(incident.started_at), "resolved_at": iso_utc(incident.resolved_at),
+        "status": incident.status, "risk_level": incident.risk_level,
+        "lat": incident.lat if position_known else None,
+        "lon": incident.lon if position_known else None,
         "location_source": incident.location_source,
         "location_confidence": incident.location_confidence,
         "blockchain_hash": incident.blockchain_hash,
         "events": [
-            {
-                "id": e.id,
-                "incident_id": e.incident_id,
-                "timestamp": e.timestamp.isoformat() + "Z" if e.timestamp else None,
-                "event_type": e.event_type,
-                "description": e.description,
-                "data": json.loads(e.data) if e.data else None,
-            }
-            for e in events
+            {"id": event.id, "incident_id": incident.id, "timestamp": iso_utc(event.timestamp),
+             "event_type": event.event_type, "description": event.description,
+             "data": json.loads(event.data) if event.data else None}
+            for event in sorted(incident.events, key=lambda event: (event.timestamp, event.id))
         ],
     }
 
 
 @router.post("", status_code=201)
-def create_incident(payload: IncidentCreate, db: Session = Depends(get_db)):
-    """
-    Create a new incident. Called when tourist presses 'I Feel Unsafe'.
-    ID is auto-generated as INC-{unix_ms}.
-    """
-    incident_id = f"INC-{int(time.time() * 1000)}"
+def create_incident(
+    payload: IncidentCreate, access: Access = Depends(get_access), db: Session = Depends(get_db),
+):
     incident = Incident(
-        id=incident_id,
-        session_id=payload.session_id,
-        started_at=datetime.now(timezone.utc),
-        status="ACTIVE",
-        risk_level=payload.risk_level,
-        lat=payload.lat,
-        lon=payload.lon,
-        location_source=payload.location_source,
-        location_confidence=payload.location_confidence,
-        blockchain_hash=payload.blockchain_hash,
+        id=f"INC-{uuid4().hex}", session_id=access.session(payload.session_id),
+        started_at=utc_datetime(), status="ACTIVE", risk_level=payload.risk_level,
+        lat=payload.lat, lon=payload.lon, location_source=payload.location_source,
+        location_confidence=payload.location_confidence, blockchain_hash=payload.blockchain_hash,
     )
+    incident.events.append(IncidentEvent(
+        timestamp=incident.started_at, event_type=payload.event_type,
+        description="User requested SOS." if payload.event_type == "SOS_TRIGGERED"
+        else "User opened Safety Assist.",
+    ))
     db.add(incident)
     db.commit()
-    db.refresh(incident)
-
-    # Auto-log SOS event
-    sos_event = IncidentEvent(
-        incident_id=incident_id,
-        timestamp=datetime.now(timezone.utc),
-        event_type="SOS_TRIGGERED",
-        description="Tourist triggered I Feel Unsafe — incident created.",
-        data=json.dumps({"risk_level": payload.risk_level, "source": payload.location_source}),
-    )
-    db.add(sos_event)
-    db.commit()
-
-    return _build_response(incident, db)
+    return incident_response(incident)
 
 
 @router.post("/{incident_id}/event")
 def add_incident_event(
-    incident_id: str,
-    payload: IncidentEventCreate,
-    db: Session = Depends(get_db),
+    incident_id: str, payload: IncidentEventCreate,
+    access: Access = Depends(get_access), db: Session = Depends(get_db),
 ):
-    """Append a timeline event to an existing incident (called by P4)."""
-    incident = db.query(Incident).filter(Incident.id == incident_id).first()
-    if not incident:
-        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
-
-    event = IncidentEvent(
-        incident_id=incident_id,
-        timestamp=datetime.now(timezone.utc),
-        event_type=payload.event_type,
-        description=payload.description,
+    incident = incident_for_account(db, access, incident_id)
+    if payload.incident_id != incident_id:
+        raise HTTPException(422, "Incident ID must match the URL")
+    incident.events.append(IncidentEvent(
+        timestamp=utc_datetime(), event_type=payload.event_type, description=payload.description,
         data=json.dumps(payload.data) if payload.data else None,
-    )
-    db.add(event)
+    ))
     db.commit()
-    return _build_response(incident, db)
+    return incident_response(incident)
 
 
 @router.post("/{incident_id}/resolve")
-def resolve_incident(incident_id: str, db: Session = Depends(get_db)):
-    """Mark an incident as RESOLVED and record the resolution time."""
-    incident = db.query(Incident).filter(Incident.id == incident_id).first()
-    if not incident:
-        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
-
-    incident.status = "RESOLVED"
-    incident.resolved_at = datetime.now(timezone.utc)
-
-    # Auto-log resolution event
-    resolve_event = IncidentEvent(
-        incident_id=incident_id,
-        timestamp=datetime.now(timezone.utc),
-        event_type="INCIDENT_RESOLVED",
-        description="Incident marked as resolved.",
-        data=None,
+def resolve_incident(
+    incident_id: str, access: Access = Depends(get_access), db: Session = Depends(get_db),
+):
+    incident = incident_for_account(db, access, incident_id)
+    resolved_at = utc_datetime()
+    updated = db.execute(
+        update(Incident).where(Incident.id == incident_id, Incident.status == "ACTIVE")
+        .values(status="RESOLVED", resolved_at=resolved_at).execution_options(synchronize_session=False)
     )
-    db.add(resolve_event)
+    if updated.rowcount:
+        db.add(IncidentEvent(
+            incident_id=incident_id, timestamp=resolved_at, event_type="INCIDENT_RESOLVED",
+            description="User marked the incident resolved.",
+        ))
     db.commit()
-    db.refresh(incident)
-    return _build_response(incident, db)
+    return incident_response(incident)
 
 
 @router.get("")
 def list_incidents(
-    session_id: Optional[str] = None,
-    status: Optional[str] = None,
-    db: Session = Depends(get_db),
+    session_id: str | None = None, status: str | None = None,
+    access: Access = Depends(get_access), db: Session = Depends(get_db),
 ):
-    """Return all incidents, sorted by start time descending. Filterable by session and status."""
     query = db.query(Incident)
-    if session_id:
-        query = query.filter(Incident.session_id == session_id)
+    if session_id is not None or not access.demo:
+        query = query.filter(Incident.session_id == access.session(session_id))
     if status:
         query = query.filter(Incident.status == status.upper())
-    incidents = query.order_by(Incident.started_at.desc()).all()
-    return [_build_response(i, db) for i in incidents]
+    return [incident_response(row) for row in query.order_by(Incident.started_at.desc()).all()]
 
 
 @router.get("/{incident_id}")
-def get_incident(incident_id: str, db: Session = Depends(get_db)):
-    """Return a full incident with its complete event timeline. Used by P6."""
-    incident = db.query(Incident).filter(Incident.id == incident_id).first()
-    if not incident:
-        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
-    return _build_response(incident, db)
+def get_incident(
+    incident_id: str, access: Access = Depends(get_access), db: Session = Depends(get_db),
+):
+    return incident_response(incident_for_account(db, access, incident_id))

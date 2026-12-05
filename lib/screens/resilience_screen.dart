@@ -1,150 +1,75 @@
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
-import '../theme/app_colors.dart';
+
+import '../config.dart';
 import '../services/app_state.dart';
-import '../services/models.dart';
 
 class ResilienceScreen extends StatelessWidget {
-  const ResilienceScreen({Key? key}) : super(key: key);
+  const ResilienceScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
-
+    final app = context.watch<AppState>();
+    final fix = app.currentLocation;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        title: const Text(
-          'System Resilience',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
+      appBar: AppBar(title: const Text('Resilience status')),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.satellite_alt),
+            title: const Text('GPS'),
+            subtitle: Text(
+              app.gpsAvailable ? 'Fix available' : 'Searching or unavailable',
+            ),
           ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: appState.systemState == SystemState.normal ? AppColors.sage.withOpacity(0.1) : AppColors.warning.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: appState.systemState == SystemState.normal ? AppColors.sage : AppColors.warning,
-                ),
-              ),
-              child: Column(
-                children: [
-                  Icon(
-                    appState.systemState == SystemState.normal ? Icons.check_circle : Icons.error_outline,
-                    color: appState.systemState == SystemState.normal ? AppColors.primary : AppColors.warning,
-                    size: 40,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    appState.systemState == SystemState.normal ? 'FULL RESILIENCE' : 'DEGRADED OPERATION',
-                    style: TextStyle(
-                      color: appState.systemState == SystemState.normal ? AppColors.primary : AppColors.warning,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ],
-              ),
+          ListTile(
+            leading: const Icon(Icons.location_searching),
+            title: const Text('Current estimate'),
+            subtitle: Text(
+              fix == null
+                  ? 'Unavailable'
+                  : '${fix.source} · ${fix.confidence.name} confidence',
             ),
-            
-            const SizedBox(height: 32),
-            const Text(
-              'LOCATION SENSORS',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary, letterSpacing: 1.2),
+          ),
+          ListTile(
+            leading: const Icon(Icons.wifi),
+            title: const Text('Network link'),
+            subtitle: Text(
+              app.communicationStatus.internet ? 'Available' : 'Offline',
             ),
-            const SizedBox(height: 16),
-            _buildStatusRow('GPS', appState.systemState != SystemState.gpsDegraded && appState.systemState != SystemState.offline, Icons.satellite),
-            _buildStatusRow('PDR (Pedestrian Dead Reckoning)', true, Icons.directions_walk),
-            
-            const SizedBox(height: 32),
-            const Text(
-              'COMMUNICATION',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary, letterSpacing: 1.2),
+          ),
+          ListTile(
+            leading: const Icon(Icons.save_outlined),
+            title: const Text('Protected offline queue'),
+            subtitle: Text('${app.pendingCount} awaiting server confirmation'),
+          ),
+          if (app.queueError case final error?) Text(error),
+          FilledButton(onPressed: app.refresh, child: const Text('Sync now')),
+          if (AppConfig.demoMode) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Demo controls',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 16),
-            _buildStatusRow('Internet (4G/5G)', appState.communicationStatus.internet, Icons.wifi),
-            _buildStatusRow('SMS Fallback', appState.communicationStatus.sms, Icons.message),
-            _buildStatusRow('Peer Relay (BLE/Wi-Fi)', appState.communicationStatus.relay, Icons.radio),
-            _buildStatusRow('Offline Queue', appState.communicationStatus.offlineQueue, Icons.storage),
-
-            const SizedBox(height: 32),
-            const Text(
-              'ACTIVE CHANNEL',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary, letterSpacing: 1.2),
+            const Text('These controls simulate device conditions.'),
+            OutlinedButton(
+              onPressed: app.demoGpsFix,
+              child: const Text('Simulate GPS fix'),
             ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.flash_on, color: AppColors.primary, size: 16),
-                  const SizedBox(width: 8),
-                  Text(
-                    appState.communicationStatus.selectedChannel,
-                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
+            OutlinedButton(
+              onPressed: app.demoLoseGps,
+              child: const Text('Simulate GPS loss'),
+            ),
+            OutlinedButton(
+              onPressed: () => app.demoSetOnline(false),
+              child: const Text('Simulate offline'),
+            ),
+            OutlinedButton(
+              onPressed: () => app.demoSetOnline(true),
+              child: const Text('Simulate reconnect'),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusRow(String name, bool isOnline, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Icon(icon, color: AppColors.textPrimary, size: 18),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              name,
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: isOnline ? AppColors.sage.withOpacity(0.2) : AppColors.warning.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              isOnline ? 'ONLINE' : 'OFFLINE',
-              style: TextStyle(
-                color: isOnline ? AppColors.sage : AppColors.warning,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          )
         ],
       ),
     );

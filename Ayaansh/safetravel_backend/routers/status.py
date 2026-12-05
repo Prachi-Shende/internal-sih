@@ -12,6 +12,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from auth import Access, get_access
 from database import get_db
 from models import (
     Hotspot, SafeLocation, Incident,
@@ -42,7 +43,7 @@ def get_status(db: Session = Depends(get_db)):
         active_incidents = db.query(Incident).filter(Incident.status == "ACTIVE").count()
         db_status = "connected"
     except Exception as e:
-        return {"status": "error", "database": str(e)}
+        raise HTTPException(503, "Database unavailable") from e
 
     return {
         "status": "ok",
@@ -55,7 +56,7 @@ def get_status(db: Session = Depends(get_db)):
 
 
 @router.get("/unified-state", response_model=UnifiedSafetyState)
-def get_unified_state(session_id: str, db: Session = Depends(get_db)):
+def get_unified_state(session_id: str, db: Session = Depends(get_db), access: Access = Depends(get_access)):
     """
     THE single object P6 uses for the main dashboard.
     Combines latest: location + risk assessment + nearest hotspot + comms + nearest safe location.
@@ -64,7 +65,7 @@ def get_unified_state(session_id: str, db: Session = Depends(get_db)):
     # ── Latest location (required) ──────────────────────────────────────────
     location = (
         db.query(LocationEstimateModel)
-        .filter(LocationEstimateModel.session_id == session_id)
+        .filter(LocationEstimateModel.session_id == access.session(session_id))
         .order_by(LocationEstimateModel.timestamp.desc())
         .first()
     )
@@ -91,6 +92,9 @@ def get_unified_state(session_id: str, db: Session = Depends(get_db)):
             hotspots,
             key=lambda h: haversine_m(location.lat, location.lon, h.center_lat, h.center_lon),
         )
+
+    if nearest_hotspot and haversine_m(location.lat, location.lon, nearest_hotspot.center_lat, nearest_hotspot.center_lon) > nearest_hotspot.radius_m:
+        nearest_hotspot = None
 
     # ── Latest comms status (from active incident, if any) ────────────────────
     active_incident = (
@@ -126,14 +130,14 @@ def get_unified_state(session_id: str, db: Session = Depends(get_db)):
         lon=location.lon,
         confidence=location.confidence,
         source=location.source,
-        risk=risk.risk_level if risk else "LOW",
+        risk=risk.risk_level if risk else "UNKNOWN",
         score=risk.score if risk else 0,
         hotspot_id=nearest_hotspot.id if nearest_hotspot else None,
         reported_incidents=nearest_hotspot.reported_incidents if nearest_hotspot else None,
-        internet=comms.internet if comms else True,
-        sms=comms.sms if comms else True,
+        internet=comms.internet if comms else False,
+        sms=comms.sms if comms else False,
         relay=comms.relay if comms else False,
-        selected_channel=comms.selected_channel if comms else "INTERNET",
+        selected_channel=comms.selected_channel if comms else "UNKNOWN",
         nearest_safe_location=(
             {
                 "name": nearest_safe.name,

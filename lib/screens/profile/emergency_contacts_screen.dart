@@ -1,97 +1,79 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart';
+import 'package:provider/provider.dart';
 
-class EmergencyContactsScreen extends StatelessWidget {
-  const EmergencyContactsScreen({Key? key}) : super(key: key);
+import '../../services/app_state.dart';
+
+class EmergencyContactsScreen extends StatefulWidget {
+  const EmergencyContactsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Emergency Contacts', style: TextStyle(color: AppColors.textPrimary)),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(24.0),
-        children: [
-          _buildContactCard(
-            name: 'Sarah Traveler (Wife)',
-            phone: '+1 (555) 987-6543',
-            isPrimary: true,
-          ),
-          const SizedBox(height: 16),
-          _buildContactCard(
-            name: 'Dr. Emily Chen (Doctor)',
-            phone: '+1 (555) 444-5555',
-            isPrimary: false,
-          ),
-          const SizedBox(height: 32),
-          SizedBox(
-            height: 50,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add Contact coming soon')));
-              },
-              icon: const Icon(Icons.add, color: AppColors.primary),
-              label: const Text('Add New Contact', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.primary),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-        ],
-      ),
+  State<EmergencyContactsScreen> createState() =>
+      _EmergencyContactsScreenState();
+}
+
+class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _phone;
+
+  @override
+  void initState() {
+    super.initState();
+    _phone = TextEditingController(
+      text: context.read<AppState>().emergencyPhone,
     );
   }
 
-  Widget _buildContactCard({required String name, required String phone, required bool isPrimary}) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.primary.withOpacity(0.1),
-            child: const Icon(Icons.person, color: AppColors.primary),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                const SizedBox(height: 4),
-                Text(phone, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-              ],
-            ),
-          ),
-          if (isPrimary)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.sage.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text('Primary', style: TextStyle(color: AppColors.sage, fontSize: 10, fontWeight: FontWeight.bold)),
-            ),
-          const SizedBox(width: 8),
-          const Icon(Icons.phone, color: AppColors.primary, size: 20),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
   }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    try {
+      await context.read<AppState>().saveEmergencyPhone(_phone.text.trim());
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save the contact.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Trusted contact')),
+    body: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const Text(
+            'Save one number for the SMS composer in Safety Assist. You review and send each message from your phone.',
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'Phone number',
+              hintText: '+91 00000 00000',
+            ),
+            validator: (text) {
+              final normalized = (text ?? '').replaceAll(RegExp(r'[ ()-]'), '');
+              return normalized.isEmpty ||
+                      RegExp(r'^\+?[0-9]{7,15}$').hasMatch(normalized)
+                  ? null
+                  : 'Enter a phone number or clear this field to remove it.';
+            },
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _save, child: const Text('Save contact')),
+        ],
+      ),
+    ),
+  );
 }

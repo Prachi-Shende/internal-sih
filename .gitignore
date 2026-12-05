@@ -43,3 +43,20 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local API config, credentials, databases, and generated assets
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*-service-account.json
+__pycache__/
+.pytest_cache/
+.venv/
+.gradle/
+android/build/
+p2_geospatial/data/cached_safe_places.json
+.kotlin/

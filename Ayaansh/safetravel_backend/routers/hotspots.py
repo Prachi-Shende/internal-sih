@@ -7,11 +7,13 @@ Endpoints:
   POST /hotspots/upload   — Upload raw crime records → trigger pipeline
 """
 import math
+import os
 from typing import Optional, List
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from auth import dataset_admin
 from database import get_db
 from models import Hotspot
 from schemas import HotspotListResponse, HotspotResponse
@@ -60,10 +62,11 @@ def get_hotspots(
     return HotspotListResponse(
         hotspots=[HotspotResponse.model_validate(h) for h in hotspots],
         total=len(hotspots),
+        data_source="demo" if os.getenv("SAFETRAVEL_DEMO") == "1" else "operator",
     )
 
 
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(dataset_admin)])
 def upload_crime_data(records: List[dict], db: Session = Depends(get_db)):
     """
     Accept a JSON array of raw crime incident records.

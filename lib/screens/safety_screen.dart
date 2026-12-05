@@ -1,199 +1,78 @@
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
-import '../theme/app_colors.dart';
+
 import '../services/app_state.dart';
-import '../services/models.dart';
-import '../services/mock_data.dart';
 import 'safety_assist_screen.dart';
+import 'incident_timeline_screen.dart';
+import 'resilience_screen.dart';
 
 class SafetyScreen extends StatelessWidget {
-  const SafetyScreen({Key? key}) : super(key: key);
+  const SafetyScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
-
+    final app = context.watch<AppState>();
+    final location = app.currentLocation;
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        title: const Text(
-          'Your Safety',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: false,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings, color: AppColors.textPrimary),
-            onPressed: () {},
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 120),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Risk Level Radial Visual
-            Center(
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: appState.currentRisk == RiskLevel.low 
-                      ? AppColors.sage.withOpacity(0.1) 
-                      : AppColors.warning.withOpacity(0.1),
-                  border: Border.all(
-                    color: appState.currentRisk == RiskLevel.low 
-                        ? AppColors.sage 
-                        : AppColors.warning,
-                    width: 4,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'CURRENT RISK',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      appState.currentRisk == RiskLevel.low ? 'LOW' : 'ELEVATED',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        color: appState.currentRisk == RiskLevel.low ? AppColors.primary : AppColors.warning,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 32),
-            
-            const Text(
-              'Why this assessment?',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 16),
-            
-            _buildReasonRow(Icons.location_on, 'Location Confidence', 'High', true),
-            _buildReasonRow(Icons.people, 'Reported Incidents', 'Very low in this area', true),
-            _buildReasonRow(Icons.wb_sunny, 'Time of Day', 'Daylight hours', true),
-            if (appState.currentRisk != RiskLevel.low)
-               _buildReasonRow(Icons.warning, 'Risk Factor', 'Proximity to hotspot', false),
-
-            const SizedBox(height: 32),
-
-            Container(
+      appBar: AppBar(title: const Text('Safety')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 128),
+        children: [
+          Card(
+            child: Padding(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4)),
-                ],
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.shield, color: AppColors.sage),
-                      const SizedBox(width: 8),
-                      const Text('Nearest Safe Location', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    ],
+                  Text(
+                    app.currentRisk.name.toUpperCase(),
+                    style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: 12),
-                  Text(MockData.safeLocations.first.name, style: const TextStyle(fontSize: 18, color: AppColors.textPrimary)),
-                  const SizedBox(height: 4),
-                  Text('${MockData.safeLocations.first.distance.toInt()} m away • ${MockData.safeLocations.first.type}', style: const TextStyle(color: AppColors.textSecondary)),
+                  Text(app.safetyDataStatus),
+                  const SizedBox(height: 10),
+                  for (final reason in app.assessment.reasons) Text(reason),
                 ],
               ),
             ),
-
-            const SizedBox(height: 32),
-            
-            // Floating Safety Assist action
-            GestureDetector(
-              onTap: () {
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SafetyAssistScreen()));
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.security, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text('FEELING UNSAFE?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textSecondary, letterSpacing: 1)),
-                          SizedBox(height: 4),
-                          Text('Let us help you reach a safer place.', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, color: AppColors.primary),
-                  ],
-                ),
-              ),
-            )
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReasonRow(IconData icon, String title, String value, bool isPositive) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: isPositive ? AppColors.sage.withOpacity(0.1) : AppColors.warning.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: isPositive ? AppColors.sage : AppColors.warning, size: 20),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                Text(value, style: const TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-              ],
+          ListTile(
+            leading: const Icon(Icons.my_location),
+            title: Text(
+              location == null
+                  ? 'Position unavailable'
+                  : '${location.source} estimate',
             ),
+            subtitle: location == null
+                ? null
+                : Text('${location.confidence.name} confidence'),
+          ),
+          if (app.pendingCount > 0)
+            ListTile(
+              leading: const Icon(Icons.save_outlined),
+              title: Text(
+                '${app.pendingCount} event(s) awaiting server confirmation',
+              ),
+            ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SafetyAssistScreen()),
+            ),
+            icon: const Icon(Icons.shield_outlined),
+            label: const Text('I Feel Unsafe'),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const IncidentTimelineScreen()),
+            ),
+            icon: const Icon(Icons.history),
+            label: const Text('Incident timeline'),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const ResilienceScreen())),
+            icon: const Icon(Icons.sensors),
+            label: const Text('Resilience status'),
           ),
         ],
       ),

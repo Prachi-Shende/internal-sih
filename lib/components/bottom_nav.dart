@@ -111,6 +111,7 @@ class _NavItem extends StatelessWidget {
           children: [
             Icon(
               icon,
+              semanticLabel: isSelected ? null : label,
               color: isSelected 
                   ? (isEmergencyActive ? Colors.white : AppColors.primary) 
                   : (isEmergencyActive ? Colors.white70 : AppColors.textSecondary),

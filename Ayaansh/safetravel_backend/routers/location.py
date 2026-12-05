@@ -12,8 +12,10 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from auth import Access, get_access
 from database import get_db
 from models import LocationEstimate as LocationEstimateModel, Hotspot
+from services.incident_ingestion import iso_utc, utc_datetime
 from schemas import LocationEstimate
 
 router = APIRouter()
@@ -30,7 +32,7 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 @router.post("", status_code=201)
-def create_location(payload: LocationEstimate, db: Session = Depends(get_db)):
+def create_location(payload: LocationEstimate, db: Session = Depends(get_db), access: Access = Depends(get_access)):
     """
     Save a location estimate from P1.
     Also looks up the nearest crime hotspot for immediate context.
@@ -40,8 +42,8 @@ def create_location(payload: LocationEstimate, db: Session = Depends(get_db)):
         lon=payload.lon,
         source=payload.source,
         confidence=payload.confidence,
-        timestamp=datetime.now(timezone.utc),
-        session_id=payload.session_id,
+        timestamp=utc_datetime(payload.timestamp),
+        session_id=access.session(payload.session_id),
     )
     db.add(record)
     db.commit()
@@ -63,24 +65,27 @@ def create_location(payload: LocationEstimate, db: Session = Depends(get_db)):
             "reported_incidents": closest.reported_incidents,
         }
 
+    if nearest_hotspot and dist > closest.radius_m:
+        nearest_hotspot = None
+
     return {
         "id": record.id,
         "lat": record.lat,
         "lon": record.lon,
         "source": record.source,
         "confidence": record.confidence,
-        "timestamp": record.timestamp.isoformat() + "Z",
+        "timestamp": iso_utc(record.timestamp),
         "session_id": record.session_id,
         "nearest_hotspot": nearest_hotspot,
     }
 
 
 @router.get("/latest")
-def get_latest_location(session_id: str, db: Session = Depends(get_db)):
+def get_latest_location(session_id: str, db: Session = Depends(get_db), access: Access = Depends(get_access)):
     """Return the most recent location estimate for a given session_id."""
     record = (
         db.query(LocationEstimateModel)
-        .filter(LocationEstimateModel.session_id == session_id)
+        .filter(LocationEstimateModel.session_id == access.session(session_id))
         .order_by(LocationEstimateModel.timestamp.desc())
         .first()
     )
@@ -95,6 +100,6 @@ def get_latest_location(session_id: str, db: Session = Depends(get_db)):
         "lon": record.lon,
         "source": record.source,
         "confidence": record.confidence,
-        "timestamp": record.timestamp.isoformat() + "Z",
+        "timestamp": iso_utc(record.timestamp),
         "session_id": record.session_id,
     }

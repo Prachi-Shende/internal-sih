@@ -2,19 +2,19 @@
 # Pydantic v2 data contracts — the single source of truth shared across all team members P1-P6.
 # Every API input/output shape is defined here. DO NOT change field names without team alignment.
 
-from pydantic import BaseModel, Field
-from typing import Optional, List, Any
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional, List, Any, Literal
 from datetime import datetime
 
 
 # ─── P1 PRODUCES THIS ────────────────────────────────────────────────────────
 class LocationEstimate(BaseModel):
     """Location data produced by P1 (GPS/PDR sensor fusion module)."""
-    lat: float
-    lon: float
-    source: str = Field(..., pattern="^(GPS|PDR|WIFI|COMBINED)$")
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    source: str = Field(..., pattern="^(GPS|PDR|WIFI|COMBINED|LAST_KNOWN|UNKNOWN)$")
     confidence: float = Field(..., ge=0.0, le=1.0)  # always a float, never a string
-    timestamp: Optional[str] = None
+    timestamp: Optional[datetime] = None
     session_id: Optional[str] = None
 
 
@@ -22,8 +22,7 @@ class LocationEstimateResponse(LocationEstimate):
     id: int
     nearest_hotspot: Optional[dict] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ─── P2 PRODUCES / READS THIS ────────────────────────────────────────────────
@@ -38,13 +37,13 @@ class HotspotResponse(BaseModel):
     recent_incidents: int
     hotspot_score: float
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class HotspotListResponse(BaseModel):
     hotspots: List[HotspotResponse]
     total: int
+    data_source: str = "operator"
 
 
 # ─── SAFE LOCATIONS ───────────────────────────────────────────────────────────
@@ -60,8 +59,7 @@ class SafeLocationCreate(BaseModel):
 class SafeLocationResponse(SafeLocationCreate):
     id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ─── P3 PRODUCES THIS ─────────────────────────────────────────────────────────
@@ -78,8 +76,7 @@ class RiskAssessmentResponse(RiskAssessmentCreate):
     id: int
     timestamp: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ─── P4 PRODUCES THIS ─────────────────────────────────────────────────────────
@@ -103,12 +100,13 @@ class IncidentEventCreate(BaseModel):
 class IncidentCreate(BaseModel):
     """Incident creation payload — triggered when tourist presses 'I Feel Unsafe'."""
     session_id: str
-    risk_level: str
-    lat: float
-    lon: float
+    risk_level: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
     location_source: str
-    location_confidence: float
+    location_confidence: float = Field(ge=0, le=1)
     blockchain_hash: Optional[str] = None
+    event_type: Literal["SAFETY_ASSIST_STARTED", "SOS_TRIGGERED"] = "SAFETY_ASSIST_STARTED"
 
 
 class IncidentResponse(BaseModel):
@@ -126,8 +124,7 @@ class IncidentResponse(BaseModel):
     blockchain_hash: Optional[str]
     events: List[dict] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ─── OFFLINE SYNC (P4 sends queued events when connectivity returns) ──────────
@@ -139,7 +136,7 @@ class OfflineSyncPayload(BaseModel):
     The /sync endpoint MUST process each event individually — never reject the entire batch.
     """
     session_id: str
-    queued_events: List[dict]   # list of typed event dicts
+    queued_events: List[Any] = Field(max_length=100)   # list of typed event dicts
     synced_at: str
 
 
