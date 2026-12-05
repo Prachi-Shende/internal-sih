@@ -38,3 +38,22 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: Ayaansh/safetravel_backend/requirements.txt
+      - run: python -m pip install -r Ayaansh/safetravel_backend/requirements.txt
+      - name: Verify offline SOS against FastAPI
+        shell: bash
+        run: |
+          python -m uvicorn --app-dir Ayaansh/safetravel_backend main:app --host 127.0.0.1 --port 18100 &
+          api=$!
+          trap 'kill "$api" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:18100/status
+          flutter test --no-pub test/safety_backend_integration_test.dart
+        env:
+          SAFETRAVEL_DEMO: '1'
+          DATABASE_URL: sqlite:///${{ runner.temp }}/safetravel-ci.db
+          SAFETRAVEL_TEST_API_URL: http://127.0.0.1:18100

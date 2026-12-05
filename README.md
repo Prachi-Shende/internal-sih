@@ -75,6 +75,8 @@ python -m pytest -q
 
 The backend suite tests each import and incident flow against a temporary SQLite database. The Flutter tests cover location transitions, queue persistence, and server receipt validation.
 
+GitHub Actions also runs the Dart queue against a local FastAPI demo server. That check reopens the queue after an offline SOS, discards the first server receipt, and verifies that retrying leaves one incident with the original PDR position and timestamp. To run it locally, start the demo backend and set `SAFETRAVEL_TEST_API_URL` to its URL before running `flutter test test/safety_backend_integration_test.dart`.
+
 ## Team
 
 Diksha Thongire · Ayaansh Churi · Sourish Phate · Prachi Shende · Krish Shah · Shipra Singh
